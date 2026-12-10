@@ -39,8 +39,10 @@ npm run dev
 Primeiro admin: `insert into public.user_roles (user_id, role) values ('<uuid>', 'admin');` no SQL Editor.
 Depois entre em `/admin`: ele pede o cadastro do autenticador.
 
-Cron: `vercel.json` agenda os dois crons. Execução a cada minuto exige plano Vercel Pro; no Hobby use um agendador externo
-chamando `GET /api/cron/reconstruction` com `Authorization: Bearer $CRON_SECRET`.
+Cron: no plano Hobby a Vercel só aceita cron diário, então `vercel.json` roda a limpeza e uma varredura da fila uma vez
+por dia. O acompanhamento a cada minuto fica num agendador externo grátis (ex.: cron-job.org) chamando
+`GET /api/cron/reconstruction` com o cabeçalho `Authorization: Bearer $CRON_SECRET`. No plano Pro, basta trocar o
+schedule para `* * * * *`.
 
 Stripe: webhook em `/api/webhooks/stripe` com os eventos `checkout.session.completed` e `checkout.session.async_payment_succeeded`.
 
