@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #14161a;
+  --color-muted: #5f6672;
+  --color-line: #e4e6ea;
+  --color-paper: #f7f7f5;
+  --color-brand: #1f6f5c;
+  --color-brand-soft: #e3f1ec;
+  --color-warn: #a15c07;
+  --color-danger: #b42318;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition disabled:opacity-50; }
+@utility btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition disabled:opacity-50 bg-brand text-white hover:brightness-110; }
+@utility btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition disabled:opacity-50 border border-line bg-white hover:bg-paper; }
+@utility btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition disabled:opacity-50 bg-danger text-white hover:brightness-110; }
+@utility card { @apply rounded-xl border border-line bg-white p-5; }
+@utility input { @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-brand; }
+@utility label { @apply mb-1 block text-sm font-medium; }
+@utility pill { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
