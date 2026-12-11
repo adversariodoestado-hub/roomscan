@@ -40,9 +40,9 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
         if (disposed) return;
         setLoading(100);
 
-        const box = splat.getBoundingBox(true).applyMatrix4(splat.matrixWorld);
-        const center = box.getCenter(new THREE.Vector3());
-        const size = box.getSize(new THREE.Vector3());
+        // Enquadra pelo "miolo" do modelo: ignora pontos soltos (floaters) longe do cômodo,
+        // que inflam a caixa e deixam a câmera longe demais.
+        const { center, size } = robustBounds(THREE, splat);
         const radius = Math.max(size.x, size.z) / 2 || 2;
 
         const orbit = new OrbitControls(camera, renderer.domElement);
@@ -60,12 +60,14 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
             orbit.enabled = true;
             orbit.enableRotate = true;
             orbit.target.copy(center);
-            camera.position.set(center.x + radius * 0.6, center.y + radius * 0.3, center.z + radius * 0.6);
+            // Câmera dentro do cômodo, girando em volta do centro (o scan é feito de dentro).
+            const d = Math.max(0.4, radius * 0.3);
+            camera.position.set(center.x + d * 0.7, center.y + d * 0.15, center.z + d * 0.7);
           } else {
             orbit.enabled = true;
             orbit.enableRotate = false;
             orbit.target.copy(center);
-            camera.position.set(center.x, center.y + radius * 2.2, center.z + 0.001);
+            camera.position.set(center.x, center.y + radius * 1.6, center.z + 0.001);
           }
           camera.lookAt(m === "andar" ? new THREE.Vector3(center.x, center.y, center.z - 1) : center);
         };
@@ -129,4 +131,38 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
       </div>
     </div>
   );
+}
+
+type Three = typeof import("three");
+type SplatLike = {
+  numSplats: number;
+  matrixWorld: import("three").Matrix4;
+  updateMatrixWorld?: (force?: boolean) => void;
+  forEachSplat: (cb: (i: number, c: import("three").Vector3, s: import("three").Vector3, q: import("three").Quaternion, o: number) => void) => void;
+  getBoundingBox: (centersOnly?: boolean) => import("three").Box3;
+};
+
+// Centro e tamanho pelos percentis 10–90 dos centros dos splats visíveis (amostrados).
+function robustBounds(THREE: Three, splat: SplatLike) {
+  splat.updateMatrixWorld?.(true);
+  const step = Math.max(1, Math.floor((splat.numSplats || 1) / 150_000));
+  const xs: number[] = [], ys: number[] = [], zs: number[] = [];
+  const v = new THREE.Vector3();
+  splat.forEachSplat((i, c, _s, _q, opacity) => {
+    if (i % step !== 0 || opacity < 0.2) return;
+    v.copy(c).applyMatrix4(splat.matrixWorld);
+    xs.push(v.x); ys.push(v.y); zs.push(v.z);
+  });
+  if (xs.length < 100) {
+    const box = splat.getBoundingBox(true).applyMatrix4(splat.matrixWorld);
+    return { center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) };
+  }
+  const pct = (a: number[], p: number) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+  for (const a of [xs, ys, zs]) a.sort((m, n) => m - n);
+  const lo = new THREE.Vector3(pct(xs, 0.1), pct(ys, 0.1), pct(zs, 0.1));
+  const hi = new THREE.Vector3(pct(xs, 0.9), pct(ys, 0.9), pct(zs, 0.9));
+  return {
+    center: new THREE.Vector3(pct(xs, 0.5), pct(ys, 0.5), pct(zs, 0.5)),
+    size: hi.sub(lo).multiplyScalar(1.25),
+  };
 }
