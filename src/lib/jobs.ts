@@ -179,7 +179,7 @@ export async function pollJob(job: JobRow) {
     const bytes = new Uint8Array(await new Response(model.body).arrayBuffer());
     const { error: upErr } = await db.storage.from("models").upload(path, bytes, { contentType: "application/octet-stream", upsert: true });
     if (upErr) throw upErr;
-    await db.from("scan_assets").upsert({ scan_id: scan.id, kind: "splat", bucket: "models", path, bytes: bytes.byteLength, format: ext }, { onConflict: "scan_id,kind" });
+    await db.from("scan_assets").upsert({ scan_id: scan.id, kind: "splat", bucket: "models", path, bytes: bytes.byteLength, format: ext, view: st.view }, { onConflict: "scan_id,kind" });
     await db.from("jobs").update({ state: "done", finished_at: new Date().toISOString(), provider_stage: "complete" }).eq("id", job.id);
     await event(db, job.id, "Modelo importado", "info", { bytes: bytes.byteLength, format: ext });
     await setScan(db, scan.id, { status: "pronto", stage: "Pronto", progress: 100 });

@@ -79,3 +79,16 @@ describe("pacotes", () => {
     expect(packById("zzz")).toBeUndefined();
   });
 });
+
+describe("parseView (camera_hint do Splat3D)", () => {
+  it("lê posição, alvo e raio", async () => {
+    const { parseView } = await import("@/lib/reconstruction/splat3d");
+    expect(parseView({ median_position: [1, 2, 3], look_at: [4, 5, 6], bounding_radius: 5.6, splat_rotation: [0, 0, 0] })).toEqual({ position: [1, 2, 3], lookAt: [4, 5, 6], radius: 5.6 });
+  });
+  it("ignora dica incompleta ou com rotação extra", async () => {
+    const { parseView } = await import("@/lib/reconstruction/splat3d");
+    expect(parseView(null)).toBeNull();
+    expect(parseView({ median_position: [1, 2], look_at: [4, 5, 6] })).toBeNull();
+    expect(parseView({ median_position: [1, 2, 3], look_at: [4, 5, 6], splat_rotation: [0, 1.57, 0] })).toBeNull();
+  });
+});

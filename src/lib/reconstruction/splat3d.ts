@@ -1,4 +1,4 @@
-import { ProviderError, type ReconstructionProvider, type ProviderStatus } from "./types";
+import { ProviderError, type ModelView, type ReconstructionProvider, type ProviderStatus } from "./types";
 
 // Splat3D: https://docs.splat-3d.com/quickstart
 // Fluxo: POST /v1/scenes -> PUT no upload_url -> POST /v1/scenes/{id}/process -> GET /v1/scenes/{id} -> GET /download
@@ -72,6 +72,7 @@ export function splat3d(opts: { apiKey: string; baseUrl: string; fetchImpl?: Fet
         pct: pct === null ? null : Math.max(0, Math.min(100, Math.round(pct))),
         etaSeconds: typeof d.eta_seconds === "number" ? d.eta_seconds : null,
         error: typeof d.processing_error === "string" ? d.processing_error : null,
+        view: parseView(d.camera_hint ?? d.cameraHint),
         raw: d,
       };
     },
@@ -87,4 +88,19 @@ export function splat3d(opts: { apiKey: string; baseUrl: string; fetchImpl?: Fet
       return (PRESET_CREDITS[preset] ?? PRESET_CREDITS.standard) * 0.1;
     },
   };
+}
+
+const vec3 = (v: unknown): [number, number, number] | null =>
+  Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === "number" && Number.isFinite(n)) ? [v[0], v[1], v[2]] : null;
+
+// camera_hint do Splat3D: { median_position, look_at, bounding_radius, splat_rotation }.
+export function parseView(h: unknown): ModelView | null {
+  if (!h || typeof h !== "object") return null;
+  const o = h as Record<string, unknown>;
+  const position = vec3(o.median_position);
+  const lookAt = vec3(o.look_at);
+  if (!position || !lookAt) return null;
+  const rot = vec3(o.splat_rotation);
+  if (rot && rot.some((n) => Math.abs(n) > 1e-6)) return null; // rotação extra ainda não suportada
+  return { position, lookAt, radius: typeof o.bounding_radius === "number" ? o.bounding_radius : null };
 }

@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { reportError } from "@/components/ErrorReporter";
+import type { ModelView } from "@/lib/reconstruction/types";
 
 type Mode = "andar" | "girar" | "cima";
 
 // Visualizador de Gaussian Splatting (three.js + Spark). Carrega .spz/.ply/.sog por URL assinada.
-export function SplatViewer({ url, scanId, className = "" }: { url: string; scanId?: string; className?: string }) {
+export function SplatViewer({ url, view = null, scanId, className = "" }: { url: string; view?: ModelView | null; scanId?: string; className?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const setModeRef = useRef<(m: Mode) => void>(() => {});
   const [mode, setMode] = useState<Mode>("girar");
@@ -44,7 +45,13 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
         // que inflam a caixa e deixam a câmera longe demais.
         const { center, size } = robustBounds(THREE, splat);
         const radius = Math.max(size.x, size.z) / 2 || 2;
-        const start = new THREE.Vector3(0, 0, 0);
+        // Ponto de partida: onde o vídeo foi gravado (dica do reconstrutor, nas coordenadas do arquivo).
+        // A matriz do modelo já tem a rotação de 180° em X. Sem dica, usa o centro do miolo.
+        const toScene = (v: [number, number, number]) => new THREE.Vector3(v[0], v[1], v[2]).applyMatrix4(splat.matrixWorld);
+        const start = view ? toScene(view.position) : center.clone();
+        const aim = view ? toScene(view.lookAt) : new THREE.Vector3(center.x, center.y, center.z - 1);
+        const dir = aim.clone().sub(start).normalize();
+        if (!Number.isFinite(dir.x) || dir.lengthSq() < 0.5) dir.set(0, 0, -1);
 
         const orbit = new OrbitControls(camera, renderer.domElement);
         orbit.enableDamping = true;
@@ -57,13 +64,13 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
             orbit.enabled = false;
             // Origem = posição da 1ª câmera do vídeo (convenção do reconstrutor), olhando para a frente.
             camera.position.copy(start);
-            camera.lookAt(start.x, start.y, start.z - 1);
+            camera.lookAt(start.clone().add(dir));
           } else if (m === "girar") {
             orbit.enabled = true;
             orbit.enableRotate = true;
             // Começa onde o vídeo começou e gira em volta de um ponto logo à frente,
             // como olhar o cômodo parado no lugar.
-            orbit.target.set(start.x, start.y, start.z - 0.6);
+            orbit.target.copy(start.clone().addScaledVector(dir, 0.8));
             camera.position.copy(start);
           } else {
             orbit.enabled = true;
@@ -71,7 +78,7 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
             orbit.target.copy(center);
             camera.position.set(center.x, center.y + radius * 1.6, center.z + 0.001);
           }
-          if (m === "andar") camera.lookAt(start.x, start.y, start.z - 1);
+          if (m === "andar") camera.lookAt(start.clone().add(dir));
           else camera.lookAt(orbit.target);
         };
         setModeRef.current = apply;
@@ -107,7 +114,7 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
       disposed = true;
       cleanup();
     };
-  }, [url, scanId]);
+  }, [url, scanId, view]);
 
   const choose = (m: Mode) => {
     setMode(m);

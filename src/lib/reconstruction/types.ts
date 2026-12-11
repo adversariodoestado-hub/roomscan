@@ -16,8 +16,12 @@ export type ProviderStatus = {
   pct: number | null;
   etaSeconds: number | null;
   error: string | null;
+  view: ModelView | null;
   raw: Record<string, unknown>;
 };
+
+// Ponto de vista sugerido pelo reconstrutor, no sistema dele (COLMAP: Y para baixo, Z para a frente).
+export type ModelView = { position: [number, number, number]; lookAt: [number, number, number]; radius: number | null };
 
 export type DownloadedModel = { body: ReadableStream<Uint8Array>; format: string; bytes: number | null };
 
