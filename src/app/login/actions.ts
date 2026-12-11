@@ -2,13 +2,14 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { env } from "@/lib/env";
+import { audit } from "@/lib/audit";
 import { allow, isIpBlocked, settings } from "@/lib/guard";
 import { maskEmail, sha256 } from "@/lib/hash";
 import { clientInfo } from "@/lib/request";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
-export type LoginState = { message?: string; error?: string };
+export type LoginState = { message?: string; error?: string; email?: string; next?: string };
 
 const safeNext = (n: unknown) => (typeof n === "string" && /^\/[a-z0-9/_-]*$/i.test(n) && !n.startsWith("//") ? n : "/painel");
 
@@ -62,8 +63,48 @@ export async function sendMagicLink(_: LoginState, form: FormData): Promise<Logi
     email,
     options: { emailRedirectTo: `${env().APP_URL}/auth/callback?next=${encodeURIComponent(next)}`, shouldCreateUser: true },
   });
-  if (error) return { error: "Não conseguimos enviar o link agora. Tente em instantes." };
-  return { message: `Enviamos um link de acesso para ${maskEmail(email)}. Abra no mesmo aparelho.` };
+  if (error) {
+    console.error("[login] signInWithOtp falhou", error.status, error.code, error.message);
+    if (error.status === 429) return { error: "Limite de e-mails de acesso atingido. Tente de novo daqui a alguns minutos." };
+    return { error: "Não conseguimos enviar o e-mail agora. Tente em instantes." };
+  }
+  return {
+    message: `Enviamos um e-mail para ${maskEmail(email)}. Digite o código abaixo ou toque no link do e-mail.`,
+    email,
+    next,
+  };
+}
+
+// Código de 6 dígitos do mesmo e-mail. Funciona mesmo quando o link abre em outro navegador
+// (app do Gmail, outro aparelho), que é onde o link mágico costuma falhar.
+export async function verifyCode(_: LoginState, form: FormData): Promise<LoginState> {
+  const parsed = z.email().max(200).safeParse(String(form.get("email") ?? "").trim().toLowerCase());
+  const token = String(form.get("code") ?? "").replace(/\D/g, "");
+  const next = safeNext(form.get("next"));
+  if (!parsed.success) return { error: "Peça o código de novo." };
+  const email = parsed.data;
+  const keep = { email, next, message: undefined };
+  if (token.length < 6 || token.length > 10) return { ...keep, error: "Digite o código que chegou no e-mail." };
+
+  const { ip, userAgent } = await clientInfo();
+  if (await isIpBlocked(ip)) return { error: "Acesso temporariamente bloqueado. Fale com o suporte." };
+  const s = await settings();
+  const emailHash = sha256(email);
+  const db = supabaseAdmin();
+  if (!(await allow(`login:code:${emailHash}`, s.max_login_attempts, s.login_window_minutes * 60))) {
+    await db.from("auth_attempts").insert({ email_hash: emailHash, email_masked: maskEmail(email), ip_address: ip, user_agent: userAgent, success: false, blocked: true, block_reason: "code_rate_limit" });
+    return { error: "Muitas tentativas. Peça um código novo daqui a pouco." };
+  }
+
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error || !data.user) {
+    await db.from("auth_attempts").insert({ email_hash: emailHash, email_masked: maskEmail(email), ip_address: ip, user_agent: userAgent, success: false, blocked: false, block_reason: "invalid_code" });
+    return { ...keep, error: "Código inválido ou expirado. Confira o último e-mail que chegou." };
+  }
+  await db.from("auth_attempts").insert({ email_hash: emailHash, email_masked: maskEmail(email), user_id: data.user.id, ip_address: ip, user_agent: userAgent, success: true });
+  await audit({ userId: data.user.id, module: "auth", action: "login", metadata: { provider: "email_code" } });
+  redirect(next);
 }
 
 export async function signInWithGoogle(form: FormData) {

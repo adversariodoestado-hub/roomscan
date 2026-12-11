@@ -19,6 +19,8 @@ const schema = z.object({
   SPLAT3D_API_URL: z.string().url().default("https://api.splat-3d.com"),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  // "1" só depois de ativar o provedor Google no Supabase.
+  GOOGLE_LOGIN_ENABLED: z.string().optional(),
   RELEASE_VERSION: z.string().default("dev"),
 });
 
