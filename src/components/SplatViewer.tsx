@@ -34,8 +34,7 @@ export function SplatViewer({ url, view = null, scanId, className = "" }: { url:
 
         const fileName = new URL(url).pathname.split("/").pop() ?? "model.spz";
         const splat = new SplatMesh({ url, fileName, onProgress: (e) => e.total && setLoading(Math.round((e.loaded / e.total) * 100)) });
-        // Muitos reconstrutores exportam com Y para baixo.
-        splat.quaternion.set(1, 0, 0, 0);
+        // O .spz já vem com Y para cima (padrão do formato); não girar o modelo.
         scene.add(splat);
         await splat.initialized;
         if (disposed) return;
@@ -45,8 +44,8 @@ export function SplatViewer({ url, view = null, scanId, className = "" }: { url:
         // que inflam a caixa e deixam a câmera longe demais.
         const { center, size } = robustBounds(THREE, splat);
         const radius = Math.max(size.x, size.z) / 2 || 2;
-        // Ponto de partida: onde o vídeo foi gravado (dica do reconstrutor, nas coordenadas do arquivo).
-        // A matriz do modelo já tem a rotação de 180° em X. Sem dica, usa o centro do miolo.
+        // Ponto de partida: onde o vídeo foi gravado (dica do reconstrutor, no mesmo sistema do arquivo).
+        // Sem dica, usa o centro do miolo.
         const toScene = (v: [number, number, number]) => new THREE.Vector3(v[0], v[1], v[2]).applyMatrix4(splat.matrixWorld);
         const start = view ? toScene(view.position) : center.clone();
         const aim = view ? toScene(view.lookAt) : new THREE.Vector3(center.x, center.y, center.z - 1);
