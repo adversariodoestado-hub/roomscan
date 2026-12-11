@@ -44,10 +44,9 @@ export function SplatViewer({ url, view = null, scanId, className = "" }: { url:
         // que inflam a caixa e deixam a câmera longe demais.
         const { center, size } = robustBounds(THREE, splat);
         const radius = Math.max(size.x, size.z) / 2 || 2;
-        // Ponto de partida: onde o vídeo foi gravado. A dica vem em coordenadas COLMAP (Y para baixo,
-        // Z para a frente); o .spz está em Y para cima, Z para trás, então (x, y, z) vira (x, -y, -z).
+        // Ponto de partida: onde o vídeo foi gravado (dica do reconstrutor, no mesmo sistema do arquivo).
         // Sem dica, usa o centro do miolo.
-        const toScene = (v: [number, number, number]) => new THREE.Vector3(v[0], -v[1], -v[2]).applyMatrix4(splat.matrixWorld);
+        const toScene = (v: [number, number, number]) => new THREE.Vector3(v[0], v[1], v[2]).applyMatrix4(splat.matrixWorld);
         const start = view ? toScene(view.position) : center.clone();
         const aim = view ? toScene(view.lookAt) : new THREE.Vector3(center.x, center.y, center.z - 1);
         const dir = aim.clone().sub(start).normalize();
