@@ -65,7 +65,12 @@ export async function sendMagicLink(_: LoginState, form: FormData): Promise<Logi
   });
   if (error) {
     console.error("[login] signInWithOtp falhou", error.status, error.code, error.message);
-    if (error.status === 429) return { error: "Limite de e-mails de acesso atingido. Tente de novo daqui a alguns minutos." };
+    if (error.status === 429) {
+      const secs = /after (\d+) seconds/.exec(error.message)?.[1];
+      return secs
+        ? { error: `Já enviamos um código há pouco. Use o último e-mail ou peça de novo em ${secs} segundos.`, email, next }
+        : { error: "Limite de e-mails de acesso atingido. Tente de novo daqui a alguns minutos." };
+    }
     return { error: "Não conseguimos enviar o e-mail agora. Tente em instantes." };
   }
   return {
