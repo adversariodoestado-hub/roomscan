@@ -19,7 +19,8 @@ export async function isIpBlocked(ip: string) {
 }
 
 export async function settings() {
-  const { data } = await supabaseAdmin().from("security_settings").select("*").single();
+  const { data, error } = await supabaseAdmin().from("security_settings").select("*").single();
+  if (error || !data) throw new Error(`Não consegui ler security_settings: ${error?.message ?? "linha ausente"}`);
   return data as {
     max_login_attempts: number;
     login_window_minutes: number;
