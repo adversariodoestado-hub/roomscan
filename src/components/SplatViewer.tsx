@@ -44,6 +44,7 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
         // que inflam a caixa e deixam a câmera longe demais.
         const { center, size } = robustBounds(THREE, splat);
         const radius = Math.max(size.x, size.z) / 2 || 2;
+        const start = new THREE.Vector3(0, 0, 0);
 
         const orbit = new OrbitControls(camera, renderer.domElement);
         orbit.enableDamping = true;
@@ -54,22 +55,24 @@ export function SplatViewer({ url, scanId, className = "" }: { url: string; scan
           current = m;
           if (m === "andar") {
             orbit.enabled = false;
-            camera.position.set(center.x, center.y, center.z);
-            camera.lookAt(center.x, center.y, center.z - 1);
+            // Origem = posição da 1ª câmera do vídeo (convenção do reconstrutor), olhando para a frente.
+            camera.position.copy(start);
+            camera.lookAt(start.x, start.y, start.z - 1);
           } else if (m === "girar") {
             orbit.enabled = true;
             orbit.enableRotate = true;
-            orbit.target.copy(center);
-            // Câmera dentro do cômodo, girando em volta do centro (o scan é feito de dentro).
-            const d = Math.max(0.4, radius * 0.3);
-            camera.position.set(center.x + d * 0.7, center.y + d * 0.15, center.z + d * 0.7);
+            // Começa onde o vídeo começou e gira em volta de um ponto logo à frente,
+            // como olhar o cômodo parado no lugar.
+            orbit.target.set(start.x, start.y, start.z - 0.6);
+            camera.position.copy(start);
           } else {
             orbit.enabled = true;
             orbit.enableRotate = false;
             orbit.target.copy(center);
             camera.position.set(center.x, center.y + radius * 1.6, center.z + 0.001);
           }
-          camera.lookAt(m === "andar" ? new THREE.Vector3(center.x, center.y, center.z - 1) : center);
+          if (m === "andar") camera.lookAt(start.x, start.y, start.z - 1);
+          else camera.lookAt(orbit.target);
         };
         setModeRef.current = apply;
         apply("girar");
