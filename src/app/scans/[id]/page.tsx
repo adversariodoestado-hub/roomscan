@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { AppShell, StatusPill } from "@/components/AppShell";
 import { SplatViewer } from "@/components/SplatViewer";
 import { requireUser } from "@/lib/auth";
-import { signedModelUrls } from "@/lib/models";
+import { modelViews, signedModelUrls } from "@/lib/models";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ScanProgress, StartButton } from "./ScanProgress";
 
@@ -22,6 +22,7 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
   if (!scan) notFound();
   const { data: video } = await supabase.from("scan_assets").select("path, format").eq("scan_id", id).eq("kind", "video").maybeSingle();
   const urls = scan.status === "pronto" ? await signedModelUrls([id]) : new Map<string, string>();
+  const views = scan.status === "pronto" ? await modelViews([id]) : new Map();
   const project = scan.projects as unknown as { title: string } | null;
 
   return (
@@ -34,7 +35,7 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
         <StatusPill status={scan.status} />
       </div>
       {scan.status === "pronto" && urls.get(id) ? (
-        <SplatViewer url={urls.get(id)!} scanId={id} className="h-[70vh]" />
+        <SplatViewer url={urls.get(id)!} view={views.get(id) ?? null} scanId={id} className="h-[70vh]" />
       ) : scan.status === "enviando" && video ? (
         <div className="card max-w-lg">
           <p className="font-medium">O vídeo está salvo e aguarda para ser montado.</p>
